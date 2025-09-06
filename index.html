@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Profesional de Seguimiento de Porteros</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            overflow: hidden;
+            color: #333;
+            font-size: 14px;
+        }
+        .container {
+            height: 100vh;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            background: linear-gradient(135deg, #00b894, #55efc4);
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .header h1 {
+            font-size: 1.4rem;
+            margin: 0;
+        }
+        .session-controls {
+            display: flex;
+            gap: 8px;
+        }
+        .session-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 15px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+        }
+        .session-btn.active {
+            background: rgba(255, 255, 255, 0.9);
+            color: #00b894;
+        }
+        .main-layout {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 300px 1fr 350px;
+            gap: 15px;
+            padding: 15px;
+            height: calc(100vh - 70px);
+        }
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .goalkeepers-section {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            flex: 1;
+        }
+        .section-title {
+            font-weight: bold;
+            font-size: 1rem;
+            margin-bottom: 12px;
+            color: #333;
+            text-align: center;
+            border-bottom: 2px solid rgba(0, 0, 0, 0.1);
+            padding-bottom: 8px;
+        }
+        .goalkeeper-card {
+            background: #f8f9fa;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .goalkeeper-card.active {
+            background: linear-gradient(135deg, #00b894, #55efc4);
+            color: white;
+            border-color: #00b894;
+            transform: scale(1.02);
+        }
+        .goalkeeper-card.warning {
+            background: linear-gradient(135deg, #fdcb6e, #e17055);
+            color: white;
+            border-color: #e17055;
+            animation: pulse 2s infinite;
+        }
+        .goalkeeper-card.danger {
+            background: linear-gradient(135deg, #e17055, #d63031);
+            color: white;
+            border-color: #d63031;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .alert-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #d63031;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        .goalkeeper-time {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .goalkeeper-input {
+            width: 100%;
+            padding: 4px;
+            border: none;
+            background: transparent;
+            text-align: center;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        .timer-section {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        .session-time {
+            font-size: 1.8rem;
+            font-weight: bold;
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .timer-controls {
+            display: flex;
+            gap: 8px;
+        }
+        .timer-btn {
+            flex: 1;
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            color: white;
+            border: none;
+            padding: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+        .center-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .goal-container {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            flex: 1;
+        }
+        .goal-visual {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 2px;
+            aspect-ratio: 2/1;
+            border: 3px solid #333;
+            border-radius: 8px;
+            background: #f8f9fa;
+            margin-bottom: 12px;
+            max-height: 180px;
+        }
+        .goal-zone {
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1rem;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 3px;
+        }
+        .goal-zone:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(116, 185, 255, 0.5);
+        }
+        .goal-zone.selected {
+            background: linear-gradient(135deg, #00b894, #55efc4);
+            transform: scale(1.05);
+        }
+        .goal-actions {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .goal-action-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        .goal-action-btn.gol {
+            background: linear-gradient(135deg, #e17055, #d63031);
+            color: white;
+        }
+        .goal-action-btn.parada {
+            background: linear-gradient(135deg, #00b894, #55efc4);
+            color: white;
+        }
+        .defense-btn {
+            flex: 1;
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .defense-btn.selected {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border-color: #ff6b6b;
+        }
+        .events-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .event-group {
+            background: white;
+            border-radius: 10px;
+            padding: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+        .event-group-title {
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-align: center;
+            color: #666;
+        }
+        .event-buttons {
+            display: grid;
+            gap: 5px;
+        }
+        .zone-buttons {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        .distance-buttons {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .type-buttons {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .situation-buttons {
+            grid-template-columns: 1fr 1fr;
+        }
+        .numeric-buttons {
+            grid-template-columns: repeat(5, 1fr);
+        }
+        .event-btn {
+            padding: 8px 4px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+            font-size: 0.75rem;
+            text-align: center;
+        }
+        .event-btn:hover {
+            transform: translateY(-1px);
+        }
+        .event-btn.selected {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border-color: #ff6b6b;
+            transform: scale(1.05);
+        }
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .current-event {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        .current-goalkeeper-name {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #00b894;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .selected-events-display {
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .selected-event-item {
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            color: white;
+            padding: 6px 10px;
+            border-radius: 5px;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+        .special-events {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        .special-btn {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 8px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+        }
+        .special-btn.saque {
+            background: linear-gradient(135deg, #fdcb6e, #e17055);
+            color: white;
+        }
+        .special-btn.rebote {
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            color: white;
+        }
+        .special-btn.timeout {
+            background: linear-gradient(135deg, #fd79a8, #e84393);
+            color: white;
+        }
+        .main-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .main-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .register-btn {
+            background: linear-gradient(135deg, #00b894, #55efc4);
+            color: white;
+        }
+        .report-btn {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+        }
+        .alert-panel {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, #e17055, #d63031);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(225, 112, 85, 0.4);
+            z-index: 1000;
+            font-weight: bold;
+            animation: slideDown 0.5s ease;
+            max-width: 500px;
+            text-align: center;
+        }
+        .alert-panel.warning {
+            background: linear-gradient(135deg, #fdcb6e, #e17055);
+        }
+        @keyframes slideDown {
+            from { transform: translateX(-50%) translateY(-100%); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+        .alert-close {
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: white;
+            margin: 1% auto;
+            padding: 25px;
+            border-radius: 15px;
+            width: 95%;
+            max-width: 1400px;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close:hover {
+            color: #00b894;
+        }
+        .print-controls {
+            position: absolute;
+            top: 15px;
+            right: 50px;
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+        .print-btn {
+            background: linear-gradient(135deg, #00b894, #55efc4);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .print-btn:hover {
+            background: linear-gradient(135deg, #55efc4, #00b894);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 184, 148, 0.3);
+        }
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            body {
+                background: white !important;
+                color: #000 !important;
+                font-size: 12px !important;
+                line-height: 1.4 !important;
+            }
+            .modal {
+                position: static !important;
+                background: white !important;
+                backdrop-filter: none !important;
+            }
+            .modal-content {
+                margin: 0 !important;
+                padding: 20px !important;
+                border-radius: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+            }
+            .print-controls, .close {
+                display: none !important;
+            }
+            .professional-report {
+                font-family: 'Times New Roman', serif !important;
+                color: #000 !important;
+                background: white !important;
+            }
+            .professional-report h2 {
+                color: #000 !important;
+                border-bottom: 2px solid #000 !important;
+                page-break-after: avoid !important;
+                margin-bottom: 15px !important;
+            }
+            .professional-report h3 {
+                color: #000 !important;
+                background: #f0f0f0 !important;
+                border-left: 4px solid #000 !important;
+                page-break-after: avoid !important;
+                margin-bottom: 10px !important;
+            }
+            .professional-report h4 {
+                color: #000 !important;
+                page-break-after: avoid !important;
+                margin-top: 15px !important;
+            }
+            .professional-executive-table {
+                page-break-inside: avoid !important;
+                border-collapse: collapse !important;
+                width: 100% !important;
+                margin: 10px 0 !important;
+            }
+            .professional-executive-table th,
+            .professional-executive-table td {
+                border: 1px solid #000 !important;
+                padding: 6px 4px !important;
+                font-size: 10px !important;
+                text-align: center !important;
+            }
+            .professional-executive-table th {
+                background: #f0f0f0 !important;
+                font-weight: bold !important;
+            }
+            .professional-zones-grid,
+            .professional-field-zones-grid {
+                page-break-inside: avoid !important;
+                margin: 10px auto !important;
+            }
+            .professional-zone-cell,
+            .professional-field-zone-cell {
+                border: 1px solid #000 !important;
+                font-size: 8px !important;
+                font-weight: bold !important;
+            }
+            .professional-zone-excellent { background: #e8f5e8 !important; }
+            .professional-zone-good { background: #e8f4ff !important; }
+            .professional-zone-average { background: #fff8e8 !important; }
+            .professional-zone-poor { background: #ffe8e8 !important; }
+            .professional-zone-critical { background: #ffdddd !important; }
+            .professional-grid {
+                display: grid !important;
+                grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+                gap: 10px !important;
+                page-break-inside: avoid !important;
+            }
+            .professional-card {
+                border: 1px solid #000 !important;
+                padding: 8px !important;
+                background: white !important;
+                page-break-inside: avoid !important;
+            }
+            .professional-summary-box {
+                border: 1px solid #000 !important;
+                background: #f9f9f9 !important;
+                page-break-inside: avoid !important;
+                margin: 10px 0 !important;
+            }
+            .professional-recommendation {
+                background: #f0f8f0 !important;
+                border-left: 4px solid #000 !important;
+            }
+            .professional-warning {
+                background: #fff8f0 !important;
+                border-left: 4px solid #666 !important;
+            }
+            .professional-alert {
+                background: #fff0f0 !important;
+                border-left: 4px solid #000 !important;
+                font-weight: bold !important;
+            }
+            .page-break {
+                page-break-before: always !important;
+            }
+            .professional-report table,
+            .professional-zones-grid,
+            .professional-field-zones-grid,
+            .professional-grid {
+                page-break-inside: avoid !important;
+            }
+        }
+        .professional-report {
+            background: #ffffff !important;
+            color: #333333 !important;
+            font-family: 'Times New Roman', serif !important;
+            padding: 30px !important;
+            margin: 0 !important;
+            line-height: 1.6 !important;
+        }
+        .professional-report h2 {
+            color: #2c3e50 !important;
+            background: none !important;
+            text-shadow: none !important;
+            border-bottom: 2px solid #34495e !important;
+            padding-bottom: 10px !important;
+            margin-bottom: 20px !important;
+            font-size: 1.8rem !important;
+            text-align: center !important;
+        }
+        .professional-report h3 {
+            color: #2c3e50 !important;
+            background: #f8f9fa !important;
+            padding: 10px 15px !important;
+            border-left: 4px solid #3498db !important;
+            margin: 20px 0 15px 0 !important;
+            font-size: 1.2rem !important;
+        }
+        .professional-report h4 {
+            color: #34495e !important;
+            font-size: 1rem !important;
+            margin: 15px 0 10px 0 !important;
+            font-weight: bold !important;
+        }
+        .professional-report h5 {
+            color: #34495e !important;
+            font-size: 0.9rem !important;
+            margin: 10px 0 8px 0 !important;
+            font-weight: bold !important;
+        }
+        .professional-summary-box {
+            background: #f8f9fa !important;
+            border: 1px solid #dee2e6 !important;
+            padding: 20px !important;
+            margin: 20px 0 !important;
+        }
+        .professional-highlight {
+            background: #e3f2fd !important;
+            color: #1976d2 !important;
+            padding: 15px !important;
+            border-left: 4px solid #2196f3 !important;
+            margin: 15px 0 !important;
+        }
+        .professional-recommendation {
+            background: #f1f8e9 !important;
+            color: #388e3c !important;
+            padding: 12px !important;
+            border-left: 4px solid #4caf50 !important;
+            margin: 10px 0 !important;
+            font-size: 12px !important;
+        }
+        .professional-warning {
+            background: #fff3e0 !important;
+            color: #f57c00 !important;
+            padding: 12px !important;
+            border-left: 4px solid #ff9800 !important;
+            margin: 10px 0 !important;
+            font-size: 12px !important;
+        }
+        .professional-alert {
+            background: #ffebee !important;
+            color: #d32f2f !important;
+            padding: 12px !important;
+            border-left: 4px solid #f44336 !important;
+            margin: 10px 0 !important;
+            font-size: 12px !important;
+            font-weight: bold !important;
+        }
+        .professional-grid {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+            gap: 20px !important;
+            margin: 20px 0 !important;
+        }
+        .professional-card {
+            background: #ffffff !important;
+            border: 1px solid #dee2e6 !important;
+            padding: 15px !important;
+            text-align: center !important;
+        }
+        .professional-zones-grid {
+            display: grid !important;
+            grid-template-columns: repeat(3, 1fr) !important;
+            gap: 2px !important;
+            background: #333 !important;
+            padding: 2px !important;
+            margin: 15px auto !important;
+            width: fit-content !important;
+        }
+        .professional-zone-cell {
+            background: #f8f9fa !important;
+            color: #333 !important;
+            padding: 10px !important;
+            text-align: center !important;
+            font-size: 9px !important;
+            font-weight: bold !important;
+            min-width: 60px !important;
+            min-height: 50px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+        }
+        .professional-field-zones-grid {
+            display: grid !important;
+            grid-template-columns: repeat(6, 1fr) !important;
+            gap: 2px !important;
+            background: #333 !important;
+            padding: 2px !important;
+            margin: 15px auto !important;
+            width: fit-content !important;
+        }
+        .professional-field-zone-cell {
+            background: #f8f9fa !important;
+            color: #333 !important;
+            padding: 8px !important;
+            text-align: center !important;
+            font-size: 10px !important;
+            font-weight: bold !important;
+            min-width: 50px !important;
+            min-height: 60px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+        }
+        .professional-zone-excellent { background: #d4edda !important; color: #155724 !important; }
+        .professional-zone-good { background: #cce7ff !important; color: #004085 !important; }
+        .professional-zone-average { background: #fff3cd !important; color: #856404 !important; }
+        .professional-zone-poor { background: #f8d7da !important; color: #721c24 !important; }
+        .professional-zone-critical { background: #f5c6cb !important; color: #721c24 !important; }
+        .professional-executive-table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            margin: 15px 0 !important;
+            background: white !important;
+            border: 1px solid #dee2e6 !important;
+        }
+        .professional-executive-table th {
+            background: #f8f9fa !important;
+            color: #2c3e50 !important;
+            padding: 12px 8px !important;
+            border: 1px solid #dee2e6 !important;
+            font-weight: bold !important;
+            text-align: center !important;
+            font-size: 11px !important;
+        }
+        .professional-executive-table td {
+            padding: 10px 8px !important;
+            border: 1px solid #dee2e6 !important;
+            text-align: center !important;
+            color: #333 !important;
+            font-size: 10px !important;
+        }
+        .professional-executive-table tr:nth-child(even) {
+            background: #f8f9fa !important;
+        }
+        .page-break {
+            page-break-before: always !important;
+        }
+    </style>
+</head>
+<body>
+<script>
+var password = prompt("Introduce la contraseña:");
+if(password !== "vytzub-puqSyz-zocba9"){
+    document.body.innerHTML = "Acceso denegado";
+}
+</script>
+    <div class="container">
+        <div class="header">
+            <h1>Panel de Seguimiento de Porteros</h1>
+            <div class="session-controls">
+                <button class="session-btn active" onclick="setSessionType('entrenamiento')">Entrenamiento</button>
+                <button class="session-btn" onclick="setSessionType('entrenamiento-partido')">Entrenamiento + Partido</button>
+                <button class="session-btn" onclick="setSessionType('partido')">Partido</button>
+            </div>
+        </div>
+        <div class="main-layout">
+            <div class="left-panel">
+                <div class="goalkeepers-section">
+                    <div class="section-title">Porteros</div>
+                    <div class="goalkeeper-card" onclick="selectGoalkeeper('1')" data-gk="1">
+                        <input type="text" class="goalkeeper-input" placeholder="Portero 1" onclick="event.stopPropagation()" onchange="updateGoalkeeperName('1', this.value)" />
+                        <div class="goalkeeper-time">00:00</div>
+                    </div>
+                    <div class="goalkeeper-card" onclick="selectGoalkeeper('2')" data-gk="2">
+                        <input type="text" class="goalkeeper-input" placeholder="Portero 2" onclick="event.stopPropagation()" onchange="updateGoalkeeperName('2', this.value)" />
+                        <div class="goalkeeper-time">00:00</div>
+                    </div>
+                    <div class="goalkeeper-card" onclick="selectGoalkeeper('3')" data-gk="3">
+                        <input type="text" class="goalkeeper-input" placeholder="Portero 3" onclick="event.stopPropagation()" onchange="updateGoalkeeperName('3', this.value)" />
+                        <div class="goalkeeper-time">00:00</div>
+                    </div>
+                </div>
+                <div class="timer-section">
+                    <div class="section-title">Cronómetro</div>
+                    <div class="session-time" id="sessionTime">00:00</div>
+                    <div class="timer-controls">
+                        <button class="timer-btn" onclick="startSession()">▶</button>
+                        <button class="timer-btn" onclick="pauseSession()">⏸</button>
+                        <button class="timer-btn" onclick="resetSession()">🔄</button>
+                    </div>
+                </div>
+            </div>
+            <div class="center-panel">
+                <div class="goal-container">
+                    <div class="section-title">Portería - Seleccionar Zona</div>
+                    <div class="goal-visual">
+                        <div class="goal-zone" onclick="selectGoalZone('1')" data-zone="1">1</div>
+                        <div class="goal-zone" onclick="selectGoalZone('2')" data-zone="2">2</div>
+                        <div class="goal-zone" onclick="selectGoalZone('3')" data-zone="3">3</div>
+                        <div class="goal-zone" onclick="selectGoalZone('4')" data-zone="4">4</div>
+                        <div class="goal-zone" onclick="selectGoalZone('5')" data-zone="5">5</div>
+                        <div class="goal-zone" onclick="selectGoalZone('6')" data-zone="6">6</div>
+                        <div class="goal-zone" onclick="selectGoalZone('7')" data-zone="7">7</div>
+                        <div class="goal-zone" onclick="selectGoalZone('8')" data-zone="8">8</div>
+                        <div class="goal-zone" onclick="selectGoalZone('9')" data-zone="9">9</div>
+                    </div>
+                    <div class="goal-actions">
+                        <button class="goal-action-btn gol" onclick="selectResult('gol')">GOL</button>
+                        <button class="goal-action-btn parada" onclick="selectResult('parada')">PARADA</button>
+                    </div>
+                    
+                    <div style="margin-top: 10px;">
+                        <div style="font-size: 0.8rem; font-weight: bold; margin-bottom: 5px; text-align: center; color: #666;">Tipo de Defensa</div>
+                        <div style="display: flex; gap: 5px;">
+                            <button class="defense-btn" onclick="selectDefense('6:0')" data-defense="6:0">6:0</button>
+                            <button class="defense-btn" onclick="selectDefense('5:1')" data-defense="5:1">5:1</button>
+                            <button class="defense-btn" onclick="selectDefense('otras')" data-defense="otras">OTRAS</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="events-grid">
+                    <div class="event-group">
+                        <div class="event-group-title">Zona de Campo</div>
+                        <div class="event-buttons zone-buttons">
+                            <button class="event-btn" onclick="selectEvent('zona', 'A')" data-type="zona" data-value="A">A</button>
+                            <button class="event-btn" onclick="selectEvent('zona', 'B')" data-type="zona" data-value="B">B</button>
+                            <button class="event-btn" onclick="selectEvent('zona', 'C')" data-type="zona" data-value="C">C</button>
+                            <button class="event-btn" onclick="selectEvent('zona', 'D')" data-type="zona" data-value="D">D</button>
+                            <button class="event-btn" onclick="selectEvent('zona', 'E')" data-type="zona" data-value="E">E</button>
+                            <button class="event-btn" onclick="selectEvent('zona', 'F')" data-type="zona" data-value="F">F</button>
+                        </div>
+                    </div>
+                    <div class="event-group">
+                        <div class="event-group-title">Distancia</div>
+                        <div class="event-buttons distance-buttons">
+                            <button class="event-btn" onclick="selectEvent('distancia', '6m')" data-type="distancia" data-value="6m">6m</button>
+                            <button class="event-btn" onclick="selectEvent('distancia', '9m')" data-type="distancia" data-value="9m">9m</button>
+                            <button class="event-btn" onclick="selectEvent('distancia', '7m')" data-type="distancia" data-value="7m">7m</button>
+                            <button class="event-btn" onclick="selectEvent('distancia', 'campo')" data-type="distancia" data-value="campo">Campo</button>
+                        </div>
+                    </div>
+                    <div class="event-group">
+                        <div class="event-group-title">Tipo</div>
+                        <div class="event-buttons type-buttons">
+                            <button class="event-btn" onclick="selectEvent('tipo', 'salto')" data-type="tipo" data-value="salto">Salto</button>
+                            <button class="event-btn" onclick="selectEvent('tipo', 'penetracion')" data-type="tipo" data-value="penetracion">Penetr.</button>
+                            <button class="event-btn" onclick="selectEvent('tipo', 'finta')" data-type="tipo" data-value="finta">Finta</button>
+                            <button class="event-btn" onclick="selectEvent('tipo', 'apoyo')" data-type="tipo" data-value="apoyo">Apoyo</button>
+                            <button class="event-btn" onclick="selectEvent('tipo', 'fly')" data-type="tipo" data-value="fly">Fly</button>
+                        </div>
+                    </div>
+                    <div class="event-group">
+                        <div class="event-group-title">Situación</div>
+                        <div class="event-buttons situation-buttons">
+                            <button class="event-btn" onclick="selectEvent('fase', 'posicional')" data-type="fase" data-value="posicional">Posic.</button>
+                            <button class="event-btn" onclick="selectEvent('fase', 'contraataque')" data-type="fase" data-value="contraataque">Contra</button>
+                        </div>
+                        <div class="event-buttons numeric-buttons" style="margin-top: 8px;">
+                            <button class="event-btn" onclick="selectEvent('numerica', '+2')" data-type="numerica" data-value="+2">+2</button>
+                            <button class="event-btn" onclick="selectEvent('numerica', '+1')" data-type="numerica" data-value="+1">+1</button>
+                            <button class="event-btn" onclick="selectEvent('numerica', 'igual')" data-type="numerica" data-value="igual">=</button>
+                            <button class="event-btn" onclick="selectEvent('numerica', '-1')" data-type="numerica" data-value="-1">-1</button>
+                            <button class="event-btn" onclick="selectEvent('numerica', '-2')" data-type="numerica" data-value="-2">-2</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="right-panel">
+                <div class="current-event">
+                    <div class="section-title">Evento Actual</div>
+                    <div class="current-goalkeeper-name" id="currentGoalkeeperName">Seleccionar Portero</div>
+                    <div class="selected-events-display" id="selectedEventsDisplay"></div>
+                </div>
+                <div class="special-events">
+                    <div class="section-title">Eventos Especiales</div>
+                    <button class="special-btn saque" onclick="handleSaqueRapido()">Saque Rápido</button>
+                    <button class="special-btn rebote" onclick="handleRebote()">Rebote</button>
+                    <button class="special-btn timeout" onclick="handleTimeout()">Time Out</button>
+                </div>
+                <div class="main-actions">
+                    <button class="main-btn register-btn" onclick="registerEvent()">Registrar</button>
+                    <button class="main-btn report-btn" onclick="showReport()">INFORME EJECUTIVO</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal Saque Rápido -->
+    <div id="saqueModal" class="modal">
+        <div class="modal-content" style="max-width: 400px;">
+            <span class="close" onclick="closeSaqueModal()">&times;</span>
+            <h3 style="text-align: center; margin-bottom: 20px;">Valorar Saque Rápido</h3>
+            <div style="display: flex; gap: 15px;">
+                <button class="main-btn" style="background: linear-gradient(135deg, #00b894, #55efc4);" onclick="registerSaque('buen-pase')">Buen Pase</button>
+                <button class="main-btn" style="background: linear-gradient(135deg, #e17055, #d63031);" onclick="registerSaque('mal-pase')">Mal Pase</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal Informe -->
+    <div id="reportModal" class="modal">
+        <div class="modal-content">
+            <div class="print-controls">
+                <button class="print-btn" onclick="printReport()">
+                    <span>🖨️</span>
+                    <span>IMPRIMIR</span>
+                </button>
+            </div>
+            <span class="close" onclick="closeReportModal()">&times;</span>
+            <div id="reportContent"></div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let sessionTimer = { minutes: 0, seconds: 0, isRunning: false };
+        let sessionInterval = null;
+        let goalkeepers = {
+            1: { name: '', time: 0, active: false, negativeStreak: 0, alertLevel: 'normal' },
+            2: { name: '', time: 0, active: false, negativeStreak: 0, alertLevel: 'normal' },
+            3: { name: '', time: 0, active: false, negativeStreak: 0, alertLevel: 'normal' }
+        };
+        let activeGoalkeeper = null;
+        let sessionType = 'entrenamiento';
+        let selectedEvents = {};
+        let allEvents = [];
+        let selectedGoalZone = null;
+        let selectedResult = null;
+        let selectedDefense = null;
+        let activeAlert = null;
+        let chartInstances = {};
+
+        // MEJORA: FUNCIÓN DE IMPRESIÓN
+        function printReport() {
+            const printControls = document.querySelector('.print-controls');
+            const closeButton = document.querySelector('.close');
+            
+            if (printControls) printControls.style.display = 'none';
+            if (closeButton) closeButton.style.display = 'none';
+            
+            window.print();
+            
+            setTimeout(() => {
+                if (printControls) printControls.style.display = 'flex';
+                if (closeButton) closeButton.style.display = 'block';
+            }, 1000);
+        }
+
+        // FUNCIONES BÁSICAS
+        function setSessionType(type) {
+            sessionType = type;
+            document.querySelectorAll('.session-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`[onclick="setSessionType('${type}')"]`).classList.add('active');
+        }
+
+        function selectGoalkeeper(gkId) {
+            if (activeGoalkeeper && activeGoalkeeper !== gkId) {
+                goalkeepers[activeGoalkeeper].active = false;
+                updateGoalkeeperCardStyle(activeGoalkeeper);
+            }
+            activeGoalkeeper = gkId;
+            goalkeepers[gkId].active = true;
+            document.querySelectorAll('.goalkeeper-card').forEach(card => {
+                card.classList.remove('active');
+            });
+            
+            updateGoalkeeperCardStyle(gkId);
+            updateCurrentGoalkeeperDisplay();
+        }
+
+        function updateGoalkeeperName(gkId, name) {
+            goalkeepers[gkId].name = name;
+            updateCurrentGoalkeeperDisplay();
+        }
+
+        function updateGoalkeeperCardStyle(gkId) {
+            const card = document.querySelector(`[data-gk="${gkId}"]`);
+            const gk = goalkeepers[gkId];
+            
+            card.classList.remove('active', 'warning', 'danger');
+            
+            if (gk.active) {
+                card.classList.add('active');
+            }
+            
+            if (gk.alertLevel === 'warning') {
+                card.classList.add('warning');
+            } else if (gk.alertLevel === 'danger') {
+                card.classList.add('danger');
+            }
+
+            let badge = card.querySelector('.alert-badge');
+            if (gk.negativeStreak > 2) {
+                if (!badge) {
+                    badge = document.createElement('div');
+                    badge.className = 'alert-badge';
+                    card.appendChild(badge);
+                }
+                badge.textContent = gk.negativeStreak;
+            } else if (badge) {
+                badge.remove();
+            }
+        }
+
+        function updateCurrentGoalkeeperDisplay() {
+            const nameElement = document.getElementById('currentGoalkeeperName');
+            if (activeGoalkeeper) {
+                const gk = goalkeepers[activeGoalkeeper];
+                const name = gk.name || `Portero ${activeGoalkeeper}`;
+                nameElement.textContent = name;
+            } else {
+                nameElement.textContent = 'Seleccionar Portero';
+            }
+        }
+
+        function selectGoalZone(zone) {
+            selectedGoalZone = zone;
+            
+            document.querySelectorAll('.goal-zone').forEach(z => {
+                z.classList.remove('selected');
+            });
+            
+            document.querySelector(`[data-zone="${zone}"]`).classList.add('selected');
+            updateSelectedEventsDisplay();
+        }
+
+        function selectResult(result) {
+            selectedResult = result;
+            updateSelectedEventsDisplay();
+        }
+
+        function selectDefense(defense) {
+            selectedDefense = defense;
+            
+            document.querySelectorAll('.defense-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            
+            document.querySelector(`[data-defense="${defense}"]`).classList.add('selected');
+            updateSelectedEventsDisplay();
+        }
+
+        function selectEvent(type, value) {
+            const btn = document.querySelector(`[data-type="${type}"][data-value="${value}"]`);
+            
+            if (selectedEvents[type] === value) {
+                delete selectedEvents[type];
+                btn.classList.remove('selected');
+            } else {
+                document.querySelectorAll(`[data-type="${type}"]`).forEach(b => {
+                    b.classList.remove('selected');
+                });
+                
+                selectedEvents[type] = value;
+                btn.classList.add('selected');
+            }
+            
+            updateSelectedEventsDisplay();
+        }
+
+        function updateSelectedEventsDisplay() {
+            const container = document.getElementById('selectedEventsDisplay');
+            container.innerHTML = '';
+
+            if (selectedGoalZone && selectedResult) {
+                const item = document.createElement('div');
+                item.className = 'selected-event-item';
+                item.textContent = `Zona ${selectedGoalZone}: ${selectedResult.toUpperCase()}`;
+                container.appendChild(item);
+            }
+
+            if (selectedDefense) {
+                const item = document.createElement('div');
+                item.className = 'selected-event-item';
+                item.textContent = `DEFENSA: ${selectedDefense}`;
+                container.appendChild(item);
+            }
+
+            Object.entries(selectedEvents).forEach(([type, value]) => {
+                const item = document.createElement('div');
+                item.className = 'selected-event-item';
+                item.textContent = `${type.toUpperCase()}: ${value.replace('-', ' ').toUpperCase()}`;
+                container.appendChild(item);
+            });
+        }
+
+        // FUNCIONES DEL CRONÓMETRO
+        function startSession() {
+            if (!sessionTimer.isRunning) {
+                sessionTimer.isRunning = true;
+                sessionInterval = setInterval(() => {
+                    sessionTimer.seconds++;
+                    if (sessionTimer.seconds >= 60) {
+                        sessionTimer.seconds = 0;
+                        sessionTimer.minutes++;
+                    }
+                    
+                    document.getElementById('sessionTime').textContent = 
+                        formatTime(sessionTimer.minutes * 60 + sessionTimer.seconds);
+                    
+                    if (activeGoalkeeper) {
+                        goalkeepers[activeGoalkeeper].time++;
+                        const gkCard = document.querySelector(`[data-gk="${activeGoalkeeper}"] .goalkeeper-time`);
+                        gkCard.textContent = formatTime(goalkeepers[activeGoalkeeper].time);
+                    }
+                }, 1000);
+            }
+        }
+
+        function pauseSession() {
+            sessionTimer.isRunning = false;
+            if (sessionInterval) {
+                clearInterval(sessionInterval);
+                sessionInterval = null;
+            }
+        }
+
+        function resetSession() {
+            pauseSession();
+            sessionTimer.minutes = 0;
+            sessionTimer.seconds = 0;
+            document.getElementById('sessionTime').textContent = '00:00';
+            
+            Object.keys(goalkeepers).forEach(gkId => {
+                goalkeepers[gkId].time = 0;
+                goalkeepers[gkId].negativeStreak = 0;
+                goalkeepers[gkId].alertLevel = 'normal';
+                document.querySelector(`[data-gk="${gkId}"] .goalkeeper-time`).textContent = '00:00';
+                updateGoalkeeperCardStyle(gkId);
+            });
+            
+            updateCurrentGoalkeeperDisplay();
+            closeAlert();
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // REGISTRO DE EVENTOS
+        function registerEvent() {
+            if (!activeGoalkeeper) {
+                showAlert('Debe seleccionar un portero activo', 'warning');
+                return;
+            }
+            if (!selectedGoalZone || !selectedResult) {
+                showAlert('Debe seleccionar zona de portería y resultado', 'warning');
+                return;
+            }
+
+            const event = {
+                id: Date.now(),
+                goalkeeper: activeGoalkeeper,
+                goalkeeperName: goalkeepers[activeGoalkeeper].name || `Portero ${activeGoalkeeper}`,
+                sessionType: sessionType,
+                timestamp: new Date(),
+                sessionTime: formatTime(sessionTimer.minutes * 60 + sessionTimer.seconds),
+                goalkeeperTime: formatTime(goalkeepers[activeGoalkeeper].time),
+                goalZone: selectedGoalZone,
+                result: selectedResult,
+                defense: selectedDefense,
+                events: Object.assign({}, selectedEvents)
+            };
+
+            allEvents.push(event);
+            checkAutoAlerts(activeGoalkeeper, selectedResult);
+            showAlert('Evento registrado correctamente', 'warning');
+            clearSelections();
+        }
+
+        function clearSelections() {
+            selectedGoalZone = null;
+            selectedResult = null;
+            selectedDefense = null;
+            selectedEvents = {};
+            
+            document.querySelectorAll('.goal-zone, .event-btn, .defense-btn').forEach(el => {
+                el.classList.remove('selected');
+            });
+            
+            updateSelectedEventsDisplay();
+        }
+
+        function checkAutoAlerts(goalkeeperID, result) {
+            const gk = goalkeepers[goalkeeperID];
+            const gkName = gk.name || `Portero ${goalkeeperID}`;
+            
+            if (result === 'gol') {
+                gk.negativeStreak++;
+            } else if (result === 'parada') {
+                gk.negativeStreak = 0;
+                gk.alertLevel = 'normal';
+            }
+
+            if (gk.negativeStreak >= 5) {
+                gk.alertLevel = 'danger';
+                showAlert(`ALERTA CRÍTICA: ${gkName} ha recibido ${gk.negativeStreak} goles consecutivos. Considerar cambio o timeout.`, 'danger');
+            } else if (gk.negativeStreak >= 3) {
+                gk.alertLevel = 'warning';
+                showAlert(`ATENCIÓN: ${gkName} ha recibido ${gk.negativeStreak} goles consecutivos. Revisar posicionamiento.`, 'warning');
+            }
+
+            updateGoalkeeperCardStyle(goalkeeperID);
+        }
+
+        // EVENTOS ESPECIALES
+        function handleSaqueRapido() {
+            if (!activeGoalkeeper) {
+                showAlert('Debe seleccionar un portero activo', 'warning');
+                return;
+            }
+            document.getElementById('saqueModal').style.display = 'block';
+        }
+
+        function registerSaque(tipo) {
+            const event = {
+                id: Date.now(),
+                goalkeeper: activeGoalkeeper,
+                goalkeeperName: goalkeepers[activeGoalkeeper].name || `Portero ${activeGoalkeeper}`,
+                sessionType: sessionType,
+                timestamp: new Date(),
+                sessionTime: formatTime(sessionTimer.minutes * 60 + sessionTimer.seconds),
+                goalkeeperTime: formatTime(goalkeepers[activeGoalkeeper].time),
+                type: 'saque-rapido',
+                result: tipo
+            };
+            allEvents.push(event);
+            showAlert('Saque rápido registrado correctamente', 'warning');
+            closeSaqueModal();
+        }
+
+        function handleRebote() {
+            if (!activeGoalkeeper) {
+                showAlert('Debe seleccionar un portero activo', 'warning');
+                return;
+            }
+            
+            const event = {
+                id: Date.now(),
+                goalkeeper: activeGoalkeeper,
+                goalkeeperName: goalkeepers[activeGoalkeeper].name || `Portero ${activeGoalkeeper}`,
+                sessionType: sessionType,
+                timestamp: new Date(),
+                sessionTime: formatTime(sessionTimer.minutes * 60 + sessionTimer.seconds),
+                goalkeeperTime: formatTime(goalkeepers[activeGoalkeeper].time),
+                type: 'rebote'
+            };
+            allEvents.push(event);
+            showAlert('Rebote registrado correctamente', 'warning');
+        }
+
+        function handleTimeout() {
+            const event = {
+                id: Date.now(),
+                sessionType: sessionType,
+                timestamp: new Date(),
+                sessionTime: formatTime(sessionTimer.minutes * 60 + sessionTimer.seconds),
+                type: 'timeout'
+            };
+            allEvents.push(event);
+            showAlert('Time Out registrado correctamente', 'warning');
+        }
+
+        // ALERTAS
+        function showAlert(message, type) {
+            if (activeAlert) {
+                activeAlert.remove();
+            }
+            const alert = document.createElement('div');
+            alert.className = `alert-panel ${type || 'warning'}`;
+            alert.innerHTML = `
+                <button class="alert-close" onclick="closeAlert()">&times;</button>
+                ${message}
+            `;
+            document.body.appendChild(alert);
+            activeAlert = alert;
+            setTimeout(() => {
+                if (activeAlert === alert) {
+                    closeAlert();
+                }
+            }, 6000);
+        }
+
+        function closeAlert() {
+            if (activeAlert) {
+                activeAlert.remove();
+                activeAlert = null;
+            }
+        }
+
+        // MODALES
+        function closeSaqueModal() {
+            document.getElementById('saqueModal').style.display = 'none';
+        }
+
+        function closeReportModal() {
+            document.getElementById('reportModal').style.display = 'none';
+            Object.keys(chartInstances).forEach(chartId => {
+                if (chartInstances[chartId]) {
+                    chartInstances[chartId].destroy();
+                    delete chartInstances[chartId];
+                }
+            });
+        }
+
+        // INFORME
+        function showReport() {
+            try {
+                generateProfessionalReport();
+                document.getElementById('reportModal').style.display = 'block';
+            } catch (error) {
+                console.error('Error generando informe:', error);
+                alert('Error generando el informe. Por favor, inténtelo de nuevo.');
+            }
+        }
+
+        function generateProfessionalReport() {
+            const reportContainer = document.getElementById('reportContent');
+            const goalkeepersWithEvents = Object.keys(goalkeepers)
+                .filter(gkId => allEvents.some(e => e.goalkeeper === gkId))
+                .map(gkId => ({
+                    id: gkId,
+                    name: goalkeepers[gkId].name || `Portero ${gkId}`,
+                    ...goalkeepers[gkId]
+                }));
+
+            if (goalkeepersWithEvents.length === 0) {
+                reportContainer.innerHTML = `
+                    <div class="professional-report">
+                        <h2>INFORME EJECUTIVO DE ANÁLISIS DE PORTERÍA</h2>
+                        <div class="professional-summary-box">
+                            <h3>ESTADO ACTUAL</h3>
+                            <p>No se han registrado eventos para generar un informe completo. Se requiere documentar al menos algunas intervenciones de portería para obtener un análisis detallado del rendimiento.</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                let reportHTML = generateReportHeader();
+                
+                goalkeepersWithEvents.forEach(gk => {
+                    const gkEvents = allEvents.filter(e => e.goalkeeper === gk.id);
+                    const stats = calculateAdvancedStats(gkEvents);
+                    reportHTML += generateGoalkeeperSection(gk, stats);
+                });
+
+                if (goalkeepersWithEvents.length > 1) {
+                    reportHTML += generateComparisonSection(goalkeepersWithEvents);
+                }
+
+                reportHTML += generateConclusionsSection(goalkeepersWithEvents);
+                reportContainer.innerHTML = `<div class="professional-report">${reportHTML}</div>`;
+            } catch (error) {
+                console.error('Error en generación:', error);
+                reportContainer.innerHTML = `
+                    <div class="professional-report">
+                        <h2>ERROR EN GENERACIÓN DEL INFORME</h2>
+                        <p>Ha ocurrido un error al generar el informe. Los datos están disponibles pero hay un problema en el procesamiento.</p>
+                        <p>Número de eventos registrados: ${allEvents.length}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function generateReportHeader() {
+            const totalEvents = allEvents.length;
+            const totalShots = allEvents.filter(e => e.result === 'gol' || e.result === 'parada').length;
+            const totalGoals = allEvents.filter(e => e.result === 'gol').length;
+            const totalSaves = allEvents.filter(e => e.result === 'parada').length;
+            const overallEffectiveness = totalShots > 0 ? ((totalSaves / totalShots) * 100).toFixed(1) : 0;
+
+            return `
+                <h2>INFORME EJECUTIVO DE ANÁLISIS DE PORTERÍA</h2>
+                
+                <div class="professional-summary-box">
+                    <h3>RESUMEN EJECUTIVO</h3>
+                    <p>Análisis completo del rendimiento de portería basado en ${totalEvents} eventos registrados durante sesión de ${sessionType.replace('-', ' ').toUpperCase()}, con una duración total de ${formatTime(sessionTimer.minutes * 60 + sessionTimer.seconds)}.</p>
+                    
+                    <div class="professional-grid">
+                        <div class="professional-card">
+                            <h4>Intervenciones Totales</h4>
+                            <div style="font-size: 24px; font-weight: bold; color: #2e7d32;">${totalShots}</div>
+                            <p style="font-size: 11px; margin-top: 5px;">${totalGoals} goles / ${totalSaves} paradas</p>
+                        </div>
+                        
+                        <div class="professional-card">
+                            <h4>Efectividad Global</h4>
+                            <div style="font-size: 24px; font-weight: bold; color: ${parseFloat(overallEffectiveness) >= 45 ? '#2e7d32' : parseFloat(overallEffectiveness) >= 35 ? '#f57c00' : '#d32f2f'};">${overallEffectiveness}%</div>
+                            <p style="font-size: 11px; margin-top: 5px;">Paradas exitosas</p>
+                        </div>
+                        
+                        <div class="professional-card">
+                            <h4>Eventos Registrados</h4>
+                            <div style="font-size: 24px; font-weight: bold; color: #1976d2;">${totalEvents}</div>
+                            <p style="font-size: 11px; margin-top: 5px;">Total documentados</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateGoalkeeperSection(gk, stats) {
+            const timeActive = formatTime(gk.time);
+            const alertClass = gk.negativeStreak >= 5 ? 'professional-alert' : 
+                             gk.negativeStreak >= 3 ? 'professional-warning' : '';
+            
+            let section = `
+                <h3>${gk.name} - ANÁLISIS INDIVIDUAL COMPLETO</h3>
+                
+                ${gk.negativeStreak > 2 ? `
+                    <div class="${alertClass}">
+                        <strong>ALERTA DE RENDIMIENTO:</strong> Racha negativa de ${gk.negativeStreak} goles consecutivos. ${gk.negativeStreak >= 5 ? 'Situación crítica que requiere intervención inmediata.' : 'Requiere atención y posible ajuste táctico.'}
+                    </div>
+                ` : ''}
+
+                <div class="professional-grid">
+                    <div class="professional-card">
+                        <h5>Tiempo de Juego</h5>
+                        <div style="font-size: 18px; font-weight: bold;">${timeActive}</div>
+                    </div>
+                    <div class="professional-card">
+                        <h5>Intervenciones</h5>
+                        <div style="font-size: 18px; font-weight: bold;">${stats.totalShots}</div>
+                    </div>
+                    <div class="professional-card">
+                        <h5>Paradas</h5>
+                        <div style="font-size: 18px; font-weight: bold; color: #2e7d32;">${stats.saves}</div>
+                    </div>
+                    <div class="professional-card">
+                        <h5>Goles Encajados</h5>
+                        <div style="font-size: 18px; font-weight: bold; color: #d32f2f;">${stats.goals}</div>
+                    </div>
+                    <div class="professional-card">
+                        <h5>Efectividad</h5>
+                        <div style="font-size: 18px; font-weight: bold; color: ${parseFloat(stats.savePercentage) >= 45 ? '#2e7d32' : parseFloat(stats.savePercentage) >= 35 ? '#f57c00' : '#d32f2f'};">${stats.savePercentage}%</div>
+                    </div>
+                </div>
+
+                <h4>MAPA DE EFECTIVIDAD POR ZONAS DE PORTERÍA</h4>
+                <div class="professional-summary-box">
+                    <p><strong>Distribución de lanzamientos por zona de portería:</strong> Análisis de la efectividad defensiva en cada área específica.</p>
+                    
+                    <div class="professional-zones-grid">
+            `;
+
+            // Añadir zonas de portería
+            for (let i = 1; i <= 9; i++) {
+                const zoneData = stats.zoneStats[i];
+                const percent = parseFloat(zoneData.effectiveness) || 0;
+                const zoneClass = zoneData.total === 0 ? 'professional-zone-cell' : 
+                                percent >= 60 ? 'professional-zone-cell professional-zone-excellent' :
+                                percent >= 45 ? 'professional-zone-cell professional-zone-good' :
+                                percent >= 30 ? 'professional-zone-cell professional-zone-average' :
+                                percent >= 15 ? 'professional-zone-cell professional-zone-poor' :
+                                'professional-zone-cell professional-zone-critical';
+                
+                section += `
+                    <div class="${zoneClass}">
+                        <div>Z${i}</div>
+                        <div>${zoneData.saves}/${zoneData.total}</div>
+                        <div>${percent.toFixed(1)}%</div>
+                    </div>
+                `;
+            }
+
+            section += `
+                    </div>
+                    
+                    <p style="font-size: 10px; margin-top: 10px;">
+                        <strong>Leyenda:</strong> Verde (≥60% efectividad), Azul (45-59%), Amarillo (30-44%), Rojo claro (15-29%), Rojo (0-14%)
+                    </p>
+                </div>
+
+                <h4>ANÁLISIS POR ZONA DE LANZAMIENTO DE CAMPO (A-F)</h4>
+                <div class="professional-summary-box">
+                    <p><strong>Efectividad según zona de origen del lanzamiento:</strong> Análisis del rendimiento según la posición de lanzamiento del atacante.</p>
+                    
+                    <div class="professional-field-zones-grid">
+            `;
+
+            // Añadir zonas de campo
+            const fieldZones = ['A', 'B', 'C', 'D', 'E', 'F'];
+            fieldZones.forEach(zone => {
+                const zoneData = stats.fieldZoneStats[zone];
+                const percent = parseFloat(zoneData.effectiveness) || 0;
+                const zoneClass = zoneData.total === 0 ? 'professional-field-zone-cell' : 
+                                percent >= 60 ? 'professional-field-zone-cell professional-zone-excellent' :
+                                percent >= 45 ? 'professional-field-zone-cell professional-zone-good' :
+                                percent >= 30 ? 'professional-field-zone-cell professional-zone-average' :
+                                percent >= 15 ? 'professional-field-zone-cell professional-zone-poor' :
+                                'professional-field-zone-cell professional-zone-critical';
+                
+                section += `
+                    <div class="${zoneClass}">
+                        <div style="font-size: 14px; font-weight: bold;">${zone}</div>
+                        <div>${zoneData.saves}/${zoneData.total}</div>
+                        <div>${percent.toFixed(1)}%</div>
+                    </div>
+                `;
+            });
+
+            section += `
+                    </div>
+                    
+                    <p style="font-size: 10px; margin-top: 10px;">
+                        <strong>Leyenda Zonas de Campo:</strong> A-F representan las zonas de lanzamiento. Verde (≥60%), Azul (45-59%), Amarillo (30-44%), Rojo claro (15-29%), Rojo (0-14%)
+                    </p>
+                </div>
+            `;
+
+            // ESTADÍSTICAS POR TIPO DE DEFENSA - NUEVA SECCIÓN AÑADIDA
+            const hasDefenseData = Object.values(stats.defenseStats).some(s => s.total > 0);
+            if (hasDefenseData) {
+                section += `
+                    <h4>ANÁLISIS POR TIPO DE DEFENSA</h4>
+                    <div class="professional-summary-box">
+                        <p><strong>Rendimiento según sistema defensivo:</strong> Análisis detallado de la efectividad defensiva ante diferentes sistemas de defensa (6:0, 5:1 y otras formaciones).</p>
+                        
+                        <table class="professional-executive-table">
+                            <thead>
+                                <tr>
+                                    <th>Sistema Defensivo</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>% del Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                const defenseLabels = {
+                    '6:0': 'DEFENSA 6:0',
+                    '5:1': 'DEFENSA 5:1',
+                    'otras': 'OTRAS DEFENSAS'
+                };
+
+                Object.entries(stats.defenseStats).forEach(([defense, data]) => {
+                    if (data.total > 0) {
+                        const eff = parseFloat(data.effectiveness);
+                        const pctTotal = stats.totalShots > 0 ? ((data.total / stats.totalShots) * 100).toFixed(1) : 0;
+                        const label = defenseLabels[defense] || defense.toUpperCase();
+                        section += `
+                            <tr>
+                                <td><strong>${label}</strong></td>
+                                <td>${data.total}</td>
+                                <td style="color: #2e7d32; font-weight: bold;">${data.saves}</td>
+                                <td style="color: #d32f2f; font-weight: bold;">${data.goals}</td>
+                                <td style="color: ${eff >= 45 ? '#2e7d32' : eff >= 35 ? '#f57c00' : '#d32f2f'}; font-weight: bold;">${eff.toFixed(1)}%</td>
+                                <td>${pctTotal}%</td>
+                            </tr>
+                        `;
+                    }
+                });
+
+                section += `
+                            </tbody>
+                        </table>
+                        
+                        <div class="professional-recommendation">
+                            <strong>RECOMENDACIÓN TÁCTICA:</strong> Analizar los datos por tipo de defensa puede ayudar a identificar qué sistemas defensivos resultan más efectivos ante el estilo ofensivo del equipo rival. Considerar ajustes tácticos basados en estos resultados.
+                        </div>
+                    </div>
+                `;
+            }
+
+            // ESTADÍSTICAS POR DISTANCIA
+            const hasDistanceData = Object.keys(stats.distanceStats).length > 0;
+            if (hasDistanceData) {
+                section += `
+                    <h4>ANÁLISIS POR DISTANCIA DE LANZAMIENTO</h4>
+                    <div class="professional-summary-box">
+                        <p><strong>Rendimiento según distancia del lanzamiento:</strong> Análisis detallado de la efectividad defensiva según la distancia desde la que se ejecuta el lanzamiento.</p>
+                        
+                        <table class="professional-executive-table">
+                            <thead>
+                                <tr>
+                                    <th>Distancia</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>% del Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                Object.entries(stats.distanceStats).forEach(([distance, data]) => {
+                    const eff = parseFloat(data.effectiveness);
+                    const pctTotal = stats.totalShots > 0 ? ((data.total / stats.totalShots) * 100).toFixed(1) : 0;
+                    section += `
+                        <tr>
+                            <td><strong>${distance.toUpperCase()}</strong></td>
+                            <td>${data.total}</td>
+                            <td style="color: #2e7d32; font-weight: bold;">${data.saves}</td>
+                            <td style="color: #d32f2f; font-weight: bold;">${data.goals}</td>
+                            <td style="color: ${eff >= 45 ? '#2e7d32' : eff >= 35 ? '#f57c00' : '#d32f2f'}; font-weight: bold;">${eff}%</td>
+                            <td>${pctTotal}%</td>
+                        </tr>
+                    `;
+                });
+
+                section += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            // ESTADÍSTICAS POR TIPO DE LANZAMIENTO
+            const hasTypeData = Object.values(stats.typeStats).some(s => s.total > 0);
+            if (hasTypeData) {
+                section += `
+                    <h4>ANÁLISIS POR TIPO DE LANZAMIENTO</h4>
+                    <div class="professional-summary-box">
+                        <p><strong>Rendimiento según técnica de lanzamiento:</strong> Análisis detallado de la efectividad defensiva frente a diferentes tipos de lanzamiento y técnicas ofensivas.</p>
+                        
+                        <table class="professional-executive-table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo de Lanzamiento</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>% del Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                const typeDescription = {
+                    'salto': 'SALTO',
+                    'penetracion': 'PENETRACIÓN', 
+                    'finta': 'FINTA',
+                    'apoyo': 'APOYO',
+                    'fly': 'FLY'
+                };
+
+                Object.entries(stats.typeStats).forEach(([type, data]) => {
+                    if (data.total > 0) {
+                        const eff = parseFloat(data.effectiveness);
+                        const pctTotal = stats.totalShots > 0 ? ((data.total / stats.totalShots) * 100).toFixed(1) : 0;
+                        const description = typeDescription[type] || type.toUpperCase();
+                        section += `
+                            <tr>
+                                <td><strong>${description}</strong></td>
+                                <td>${data.total}</td>
+                                <td style="color: #2e7d32; font-weight: bold;">${data.saves}</td>
+                                <td style="color: #d32f2f; font-weight: bold;">${data.goals}</td>
+                                <td style="color: ${eff >= 45 ? '#2e7d32' : eff >= 35 ? '#f57c00' : '#d32f2f'}; font-weight: bold;">${eff}%</td>
+                                <td>${pctTotal}%</td>
+                            </tr>
+                        `;
+                    }
+                });
+
+                section += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            // ESTADÍSTICAS POR SITUACIÓN DE JUEGO (POSICIONAL VS CONTRAATAQUE)
+            const hasSituationData = Object.values(stats.situationStats).some(s => s.total > 0);
+            if (hasSituationData) {
+                section += `
+                    <h4>RENDIMIENTO POR SITUACIÓN DE JUEGO</h4>
+                    <div class="professional-summary-box">
+                        <p><strong>Efectividad en diferentes fases del juego:</strong> Comparativa del rendimiento defensivo en situaciones de juego posicional versus contraataques rápidos.</p>
+                        
+                        <table class="professional-executive-table">
+                            <thead>
+                                <tr>
+                                    <th>Situación de Juego</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>% del Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                const situationLabels = {
+                    'posicional': 'ATAQUE POSICIONAL',
+                    'contraataque': 'CONTRAATAQUE'
+                };
+
+                Object.entries(stats.situationStats).forEach(([situation, data]) => {
+                    if (data.total > 0) {
+                        const eff = parseFloat(data.effectiveness);
+                        const pctTotal = stats.totalShots > 0 ? ((data.total / stats.totalShots) * 100).toFixed(1) : 0;
+                        const label = situationLabels[situation] || situation.toUpperCase();
+                        section += `
+                            <tr>
+                                <td><strong>${label}</strong></td>
+                                <td>${data.total}</td>
+                                <td style="color: #2e7d32; font-weight: bold;">${data.saves}</td>
+                                <td style="color: #d32f2f; font-weight: bold;">${data.goals}</td>
+                                <td style="color: ${eff >= 45 ? '#2e7d32' : eff >= 35 ? '#f57c00' : '#d32f2f'}; font-weight: bold;">${eff}%</td>
+                                <td>${pctTotal}%</td>
+                            </tr>
+                        `;
+                    }
+                });
+
+                section += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            // ESTADÍSTICAS POR SITUACIÓN NUMÉRICA
+            const hasNumericalData = Object.values(stats.numericalStats).some(s => s.total > 0);
+            if (hasNumericalData) {
+                section += `
+                    <h4>RENDIMIENTO POR SITUACIÓN NUMÉRICA</h4>
+                    <div class="professional-summary-box">
+                        <p><strong>Efectividad según ventaja/desventaja numérica:</strong> Análisis del rendimiento defensivo en diferentes situaciones de superioridad e inferioridad numérica.</p>
+                        
+                        <table class="professional-executive-table">
+                            <thead>
+                                <tr>
+                                    <th>Situación</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>% del Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                Object.entries(stats.numericalStats).forEach(([situation, data]) => {
+                    if (data.total > 0) {
+                        const eff = parseFloat(data.effectiveness);
+                        const pctTotal = stats.totalShots > 0 ? ((data.total / stats.totalShots) * 100).toFixed(1) : 0;
+                        const label = situation === 'igual' ? 'IGUALDAD' : situation;
+                        section += `
+                            <tr>
+                                <td><strong>${label}</strong></td>
+                                <td>${data.total}</td>
+                                <td style="color: #2e7d32; font-weight: bold;">${data.saves}</td>
+                                <td style="color: #d32f2f; font-weight: bold;">${data.goals}</td>
+                                <td style="color: ${eff >= 45 ? '#2e7d32' : eff >= 35 ? '#f57c00' : '#d32f2f'}; font-weight: bold;">${eff}%</td>
+                                <td>${pctTotal}%</td>
+                            </tr>
+                        `;
+                    }
+                });
+
+                section += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            // ANÁLISIS DE EVENTOS ESPECIALES
+            const hasSpecialEvents = stats.specialEvents.saques.total > 0 || stats.specialEvents.rebotes > 0;
+            if (hasSpecialEvents) {
+                section += `
+                    <h4>ANÁLISIS DE EVENTOS ESPECIALES</h4>
+                    <div class="professional-summary-box">
+                        <p><strong>Rendimiento en situaciones especiales:</strong> Análisis de la capacidad de reacción y técnica en situaciones no convencionales de juego.</p>
+                `;
+
+                if (stats.specialEvents.saques.total > 0) {
+                    const saqueEff = parseFloat(stats.specialEvents.saques.effectiveness);
+                    section += `
+                        <h5>Saques Rápidos:</h5>
+                        <div class="professional-grid">
+                            <div class="professional-card">
+                                <h5>Total Saques</h5>
+                                <div style="font-size: 18px; font-weight: bold;">${stats.specialEvents.saques.total}</div>
+                            </div>
+                            <div class="professional-card">
+                                <h5>Buenos Pases</h5>
+                                <div style="font-size: 18px; font-weight: bold; color: #2e7d32;">${stats.specialEvents.saques.buenos}</div>
+                            </div>
+                            <div class="professional-card">
+                                <h5>Malos Pases</h5>
+                                <div style="font-size: 18px; font-weight: bold; color: #d32f2f;">${stats.specialEvents.saques.malos}</div>
+                            </div>
+                            <div class="professional-card">
+                                <h5>Precisión</h5>
+                                <div style="font-size: 18px; font-weight: bold; color: ${saqueEff >= 70 ? '#2e7d32' : saqueEff >= 50 ? '#f57c00' : '#d32f2f'};">${saqueEff}%</div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (stats.specialEvents.rebotes > 0) {
+                    section += `
+                        <h5>Rebotes:</h5>
+                        <div class="professional-card" style="max-width: 200px; margin: 10px 0;">
+                            <h5>Rebotes Controlados</h5>
+                            <div style="font-size: 18px; font-weight: bold; color: #1976d2;">${stats.specialEvents.rebotes}</div>
+                            <p style="font-size: 11px; margin-top: 5px;">Capacidad de control y recuperación</p>
+                        </div>
+                    `;
+                }
+
+                section += `
+                    </div>
+                `;
+            }
+
+            return section;
+        }
+
+        function generateComparisonSection(goalkeepers) {
+            const comparison = goalkeepers.map(gk => {
+                const events = allEvents.filter(e => e.goalkeeper === gk.id);
+                const stats = calculateAdvancedStats(events);
+                return Object.assign({}, gk, { stats: stats });
+            });
+
+            let section = `
+                <h3>ANÁLISIS COMPARATIVO ENTRE PORTEROS</h3>
+                
+                <table class="professional-executive-table">
+                    <thead>
+                        <tr>
+                            <th>Portero</th>
+                            <th>Tiempo Activo</th>
+                            <th>Intervenciones</th>
+                            <th>Paradas</th>
+                            <th>Goles</th>
+                            <th>Efectividad</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            comparison.forEach(gk => {
+                section += `
+                    <tr>
+                        <td style="font-weight: bold;">${gk.name}</td>
+                        <td>${formatTime(gk.time)}</td>
+                        <td style="text-align: center;">${gk.stats.totalShots}</td>
+                        <td style="text-align: center; color: #2e7d32; font-weight: bold;">${gk.stats.saves}</td>
+                        <td style="text-align: center; color: #d32f2f; font-weight: bold;">${gk.stats.goals}</td>
+                        <td style="text-align: center; color: ${parseFloat(gk.stats.savePercentage) >= 45 ? '#2e7d32' : parseFloat(gk.stats.savePercentage) >= 35 ? '#f57c00' : '#d32f2f'}; font-weight: bold;">${gk.stats.savePercentage}%</td>
+                        <td style="text-align: center;">
+                            ${gk.alertLevel === 'danger' ? 'CRÍTICO' : gk.alertLevel === 'warning' ? 'ATENCIÓN' : 'NORMAL'}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            section += `
+                    </tbody>
+                </table>
+            `;
+
+            return section;
+        }
+
+        function generateConclusionsSection(goalkeepers) {
+            const totalShots = allEvents.filter(e => e.result === 'gol' || e.result === 'parada').length;
+            const totalSaves = allEvents.filter(e => e.result === 'parada').length;
+            const avgEffectiveness = totalShots > 0 ? ((totalSaves / totalShots) * 100) : 0;
+
+            return `
+                <h3>CONCLUSIONES Y RECOMENDACIONES</h3>
+                
+                <div class="professional-summary-box">
+                    <h4>Evaluación General</h4>
+                    <p>Sesión completada con ${goalkeepers.length} portero(s) analizados. Efectividad general del ${avgEffectiveness.toFixed(1)}% sobre ${totalShots} intervenciones registradas.</p>
+                </div>
+                
+                <div style="margin-top: 30px; text-align: center; font-size: 11px; color: #666; border-top: 1px solid #ddd; padding-top: 15px;">
+                    <p><strong>Sistema Profesional de Análisis de Portería - Balonmano</strong><br>
+                    Informe generado automáticamente • ${new Date().toLocaleDateString('es-ES', { 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    })}</p>
+                </div>
+            `;
+        }
+
+        function calculateAdvancedStats(events) {
+            const stats = {
+                totalEvents: events.length,
+                totalShots: 0,
+                goals: 0,
+                saves: 0,
+                savePercentage: 0,
+                zoneStats: {},
+                fieldZoneStats: {},
+                defenseStats: {},
+                distanceStats: {},
+                typeStats: {},
+                situationStats: {},
+                numericalStats: {
+                    '+2': { total: 0, goals: 0, saves: 0, effectiveness: 0 },
+                    '+1': { total: 0, goals: 0, saves: 0, effectiveness: 0 },
+                    'igual': { total: 0, goals: 0, saves: 0, effectiveness: 0 },
+                    '-1': { total: 0, goals: 0, saves: 0, effectiveness: 0 },
+                    '-2': { total: 0, goals: 0, saves: 0, effectiveness: 0 }
+                },
+                specialEvents: {
+                    saques: { total: 0, buenos: 0, malos: 0, effectiveness: 0 },
+                    rebotes: 0
+                }
+            };
+
+            // Inicializar estadísticas por zona de portería
+            for (let i = 1; i <= 9; i++) {
+                stats.zoneStats[i] = { total: 0, goals: 0, saves: 0, effectiveness: 0 };
+            }
+
+            // Inicializar estadísticas por zona de campo
+            ['A', 'B', 'C', 'D', 'E', 'F'].forEach(zone => {
+                stats.fieldZoneStats[zone] = { total: 0, goals: 0, saves: 0, effectiveness: 0 };
+            });
+
+            // Inicializar estadísticas por tipo de defensa
+            ['6:0', '5:1', 'otras'].forEach(defense => {
+                stats.defenseStats[defense] = { total: 0, goals: 0, saves: 0, effectiveness: 0 };
+            });
+
+            // Procesar eventos
+            events.forEach(event => {
+                if (event.goalZone && event.result) {
+                    stats.totalShots++;
+                    const zone = event.goalZone;
+                    
+                    stats.zoneStats[zone].total++;
+                    
+                    if (event.result === 'gol') {
+                        stats.goals++;
+                        stats.zoneStats[zone].goals++;
+                    } else if (event.result === 'parada') {
+                        stats.saves++;
+                        stats.zoneStats[zone].saves++;
+                    }
+
+                    // Procesar situación numérica
+                    if (event.events && event.events.numerica) {
+                        const numSit = event.events.numerica;
+                        if (stats.numericalStats[numSit]) {
+                            stats.numericalStats[numSit].total++;
+                            if (event.result === 'gol') stats.numericalStats[numSit].goals++;
+                            if (event.result === 'parada') stats.numericalStats[numSit].saves++;
+                        }
+                    }
+
+                    // Procesar tipo de defensa
+                    if (event.defense && stats.defenseStats[event.defense]) {
+                        stats.defenseStats[event.defense].total++;
+                        if (event.result === 'gol') stats.defenseStats[event.defense].goals++;
+                        if (event.result === 'parada') stats.defenseStats[event.defense].saves++;
+                    }
+
+                    // Procesar otros eventos contextuales
+                    if (event.events) {
+                        const eventData = event.events;
+                        
+                        // Zona de campo
+                        if (eventData.zona && stats.fieldZoneStats[eventData.zona]) {
+                            stats.fieldZoneStats[eventData.zona].total++;
+                            if (event.result === 'gol') stats.fieldZoneStats[eventData.zona].goals++;
+                            if (event.result === 'parada') stats.fieldZoneStats[eventData.zona].saves++;
+                        }
+
+                        // Distancia
+                        if (eventData.distancia) {
+                            if (!stats.distanceStats[eventData.distancia]) {
+                                stats.distanceStats[eventData.distancia] = { total: 0, goals: 0, saves: 0, effectiveness: 0 };
+                            }
+                            stats.distanceStats[eventData.distancia].total++;
+                            if (event.result === 'gol') stats.distanceStats[eventData.distancia].goals++;
+                            if (event.result === 'parada') stats.distanceStats[eventData.distancia].saves++;
+                        }
+
+                        // Tipo de lanzamiento
+                        if (eventData.tipo) {
+                            if (!stats.typeStats[eventData.tipo]) {
+                                stats.typeStats[eventData.tipo] = { total: 0, goals: 0, saves: 0, effectiveness: 0 };
+                            }
+                            stats.typeStats[eventData.tipo].total++;
+                            if (event.result === 'gol') stats.typeStats[eventData.tipo].goals++;
+                            if (event.result === 'parada') stats.typeStats[eventData.tipo].saves++;
+                        }
+
+                        // Situación de juego
+                        if (eventData.fase) {
+                            if (!stats.situationStats[eventData.fase]) {
+                                stats.situationStats[eventData.fase] = { total: 0, goals: 0, saves: 0, effectiveness: 0 };
+                            }
+                            stats.situationStats[eventData.fase].total++;
+                            if (event.result === 'gol') stats.situationStats[eventData.fase].goals++;
+                            if (event.result === 'parada') stats.situationStats[eventData.fase].saves++;
+                        }
+                    }
+                }
+
+                // Procesar eventos especiales
+                if (event.type === 'saque-rapido') {
+                    stats.specialEvents.saques.total++;
+                    if (event.result === 'buen-pase') {
+                        stats.specialEvents.saques.buenos++;
+                    } else {
+                        stats.specialEvents.saques.malos++;
+                    }
+                }
+
+                if (event.type === 'rebote') {
+                    stats.specialEvents.rebotes++;
+                }
+            });
+
+            // Calcular porcentajes de efectividad
+            stats.savePercentage = stats.totalShots > 0 ? 
+                ((stats.saves / stats.totalShots) * 100).toFixed(1) : 0;
+
+            // Efectividad por zona de portería
+            for (let i = 1; i <= 9; i++) {
+                const zoneData = stats.zoneStats[i];
+                if (zoneData.total > 0) {
+                    zoneData.effectiveness = ((zoneData.saves / zoneData.total) * 100).toFixed(1);
+                }
+            }
+
+            // Efectividad por zona de campo
+            ['A', 'B', 'C', 'D', 'E', 'F'].forEach(zone => {
+                const zoneData = stats.fieldZoneStats[zone];
+                if (zoneData.total > 0) {
+                    zoneData.effectiveness = ((zoneData.saves / zoneData.total) * 100).toFixed(1);
+                }
+            });
+
+            // Efectividad por situación numérica
+            ['+2', '+1', 'igual', '-1', '-2'].forEach(sit => {
+                const data = stats.numericalStats[sit];
+                if (data.total > 0) {
+                    data.effectiveness = ((data.saves / data.total) * 100).toFixed(1);
+                }
+            });
+
+            // Efectividad por tipo de defensa
+            ['6:0', '5:1', 'otras'].forEach(defense => {
+                const data = stats.defenseStats[defense];
+                if (data.total > 0) {
+                    data.effectiveness = ((data.saves / data.total) * 100).toFixed(1);
+                }
+            });
+
+            // Efectividad por distancia
+            if (stats.distanceStats) {
+                Object.keys(stats.distanceStats).forEach(dist => {
+                    const data = stats.distanceStats[dist];
+                    if (data.total > 0) {
+                        data.effectiveness = ((data.saves / data.total) * 100).toFixed(1);
+                    }
+                });
+            }
+
+            // Efectividad por tipo de lanzamiento
+            if (stats.typeStats) {
+                Object.keys(stats.typeStats).forEach(type => {
+                    const data = stats.typeStats[type];
+                    if (data.total > 0) {
+                        data.effectiveness = ((data.saves / data.total) * 100).toFixed(1);
+                    }
+                });
+            }
+
+            // Efectividad por situación de juego
+            if (stats.situationStats) {
+                Object.keys(stats.situationStats).forEach(situation => {
+                    const data = stats.situationStats[situation];
+                    if (data.total > 0) {
+                        data.effectiveness = ((data.saves / data.total) * 100).toFixed(1);
+                    }
+                });
+            }
+
+            // Efectividad de saques rápidos
+            if (stats.specialEvents.saques.total > 0) {
+                stats.specialEvents.saques.effectiveness = 
+                    ((stats.specialEvents.saques.buenos / stats.specialEvents.saques.total) * 100).toFixed(1);
+            }
+
+            return stats;
+        }
+
+        // Event listeners para cerrar modales
+        window.onclick = function(event) {
+            const saqueModal = document.getElementById('saqueModal');
+            const reportModal = document.getElementById('reportModal');
+            
+            if (event.target === saqueModal) {
+                closeSaqueModal();
+            }
+            if (event.target === reportModal) {
+                closeReportModal();
+            }
+        };
+
+        // Inicializar la aplicación
+        updateSelectedEventsDisplay();
+        updateCurrentGoalkeeperDisplay();
+    </script>
+</body>
+</html> 
